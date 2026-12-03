@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import settings
@@ -40,6 +41,16 @@ app = FastAPI(
     docs_url="/docs",  # Swagger UI
     redoc_url="/redoc",  # ReDoc
     openapi_url="/openapi.json",
+)
+
+origens = settings.cors_origins_list
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origens,
+    # Credenciais (cookies/Authorization) só passam quando as origens são listadas.
+    allow_credentials="*" not in origens,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(api_router, prefix=settings.api_prefix)
