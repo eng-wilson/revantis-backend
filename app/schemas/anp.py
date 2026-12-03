@@ -113,3 +113,14 @@ class Sonda(RegistroANP):
     nome_da_sonda: str | None = None
     campo: str | None = Field(None, description="Pode listar vários campos separados por ' / '")
     operador_da_sonda: str | None = None
+
+
+class CodigoPoco(RegistroANP):
+    numero_de_cadastro: str | None = Field(None, description="Código de cadastro do poço na ANP")
+    nome_poco_anp: str | None = None
+    nome_poco_operador: str | None = None
+    bacia: str | None = None
+    campo: str | None = None
+    ambiente: str | None = None
+    operador: str | None = None
+    categoria: str | None = Field(None, description="Ex.: Desenvolvimento, Pioneiro, Extensão")

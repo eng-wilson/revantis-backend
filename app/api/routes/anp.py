@@ -6,7 +6,7 @@ from psycopg import AsyncConnection
 
 from app.core.db import get_conn
 from app.repositories.consulta import Consulta, obter_por_id
-from app.schemas.anp import Intervencao, Pagina, Producao, SituacaoPoco, Sonda
+from app.schemas.anp import CodigoPoco, Intervencao, Pagina, Producao, SituacaoPoco, Sonda
 
 router = APIRouter()
 
@@ -151,6 +151,53 @@ async def listar_situacao_pocos(
 
 
 @router.get(
+    "/operadoras/{operadora}/pocos",
+    response_model=Pagina[SituacaoPoco],
+    tags=["situacao-pocos"],
+    summary="Lista os poços produtores de uma operadora, sem repetição",
+)
+async def listar_pocos_da_operadora(
+    conn: Conn,
+    operadora: Annotated[
+        str,
+        Path(
+            description="Nome exato da operadora (operador_atual), sem diferenciar maiúsculas "
+            "nem acentos. Ex.: `PetroReconcavo` encontra PETRORECÔNCAVO, mas `3R` não "
+            "encontra 3R BAHIA."
+        ),
+    ],
+    produziu_desde: Annotated[
+        date | None,
+        Query(
+            description="Só poços que produziram deste mês em diante. "
+            "Padrão: 1º de janeiro do ano atual."
+        ),
+    ] = None,
+    ambiente: Annotated[str | None, Query(description="TERRA ou MAR. Padrão: os dois.")] = None,
+    campo: Campo = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+):
+    """Um item por poço (nome ANP), a partir da situação cadastral dos poços.
+
+    Produtor é o poço cuja última produção (óleo, condensado ou gás) é de `produziu_desde`
+    em diante. Injetores que não produziram ficam de fora. A operadora é a atual do poço,
+    não a da época da produção. Ordenada pelo nome do poço.
+    """
+    desde = produziu_desde or date(date.today().year, 1, 1)
+    consulta = (
+        Consulta("anp_situacao_pocos")
+        .igual(operadora, "operador_atual")
+        .igual(ambiente, "ambiente")
+        .contem(campo, "campo")
+        .entre("data_ultima_producao_mes_ano", desde, None)
+    )
+    ordem = [("nome_poco_anp", "asc"), ("id", "asc")]
+    total, items = await consulta.listar(conn, ordem, limit, offset)
+    return {"total": total, "limit": limit, "offset": offset, "items": items}
+
+
+@router.get(
     "/situacao-pocos/{id}",
     response_model=SituacaoPoco,
     tags=["situacao-pocos"],
@@ -195,3 +242,52 @@ async def listar_sondas(
 )
 async def obter_sonda(conn: Conn, id: Id):
     return await _detalhe(conn, "anp_sondas", id)
+
+
+# --- Códigos dos poços ----------------------------------------------------------------
+
+
+@router.get(
+    "/codigos-pocos",
+    response_model=Pagina[CodigoPoco],
+    tags=["codigos-pocos"],
+    summary="Lista os códigos de cadastro dos poços",
+)
+async def listar_codigos_pocos(
+    conn: Conn,
+    campo: Campo = None,
+    bacia: Bacia = None,
+    operadora: Annotated[str | None, Query(description=f"Operadora (operador). {_BUSCA}")] = None,
+    poco: Annotated[
+        str | None,
+        Query(description=f"Nome do poço (ANP ou do operador) ou número de cadastro. {_BUSCA}"),
+    ] = None,
+    categoria: Annotated[
+        str | None, Query(description=f"Categoria do poço (ex.: Pioneiro). {_BUSCA}")
+    ] = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+):
+    """Ordenada pelo nome do poço."""
+    consulta = (
+        Consulta("anp_codigos_pocos")
+        .contem(campo, "campo")
+        .contem(bacia, "bacia")
+        .contem(operadora, "operador")
+        .contem(poco, "nome_poco_anp", "nome_poco_operador", "numero_de_cadastro")
+        .contem(categoria, "categoria")
+    )
+    ordem = [("nome_poco_anp", "asc"), ("id", "asc")]
+    total, items = await consulta.listar(conn, ordem, limit, offset)
+    return {"total": total, "limit": limit, "offset": offset, "items": items}
+
+
+@router.get(
+    "/codigos-pocos/{id}",
+    response_model=CodigoPoco,
+    tags=["codigos-pocos"],
+    summary="Detalhes do cadastro de um poço",
+    responses=NAO_ENCONTRADO,
+)
+async def obter_codigo_poco(conn: Conn, id: Id):
+    return await _detalhe(conn, "anp_codigos_pocos", id)

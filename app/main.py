@@ -14,6 +14,7 @@ tags_metadata = [
     {"name": "intervencoes", "description": "Intervenções em poços (ANP)."},
     {"name": "situacao-pocos", "description": "Situação cadastral dos poços (ANP)."},
     {"name": "sondas", "description": "Sondas em operação por período (ANP)."},
+    {"name": "codigos-pocos", "description": "Códigos de cadastro dos poços (ANP)."},
     {"name": "items", "description": "CRUD de exemplo para itens."},
 ]
 

@@ -11,6 +11,11 @@ def _escapar_like(valor: str) -> str:
     return valor.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Para comparar sem acentos sem depender da extensão unaccent (não instalada no Supabase).
+_COM_ACENTO = "ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ"
+_SEM_ACENTO = "AAAAAEEEEIIIIOOOOOUUUUCN"
+
+
 @dataclass
 class Consulta:
     tabela: str
@@ -25,6 +30,18 @@ class Consulta:
         partes = [sql.SQL("{} ilike %s").format(sql.Identifier(c)) for c in colunas]
         self.condicoes.append(sql.SQL("({})").format(sql.SQL(" or ").join(partes)))
         self.params.extend([padrao] * len(colunas))
+        return self
+
+    def igual(self, valor: str | None, coluna: str) -> "Consulta":
+        """Valor exato, sem diferenciar maiúsculas nem acentos."""
+        if valor is None or not valor.strip():
+            return self
+        self.condicoes.append(
+            sql.SQL("translate(upper({}), %s, %s) = translate(upper(%s), %s, %s)").format(
+                sql.Identifier(coluna)
+            )
+        )
+        self.params.extend([_COM_ACENTO, _SEM_ACENTO, valor.strip(), _COM_ACENTO, _SEM_ACENTO])
         return self
 
     def entre(self, coluna: str, inicio: date | None, fim: date | None) -> "Consulta":

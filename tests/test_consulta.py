@@ -33,3 +33,16 @@ def test_escapa_curingas_do_like():
 def test_ordem_e_paginacao():
     sql = Consulta("t").sql_pagina([("periodo", "desc"), ("id", "x")]).as_string()
     assert sql == 'select * from "t" order by "periodo" desc, "id" asc limit %s offset %s'
+
+
+def test_igual_ignora_maiusculas_e_acentos():
+    c = Consulta("t").igual("PetroRecôncavo", "operador_atual").igual(None, "campo")
+    sql = c.sql_contagem().as_string()
+    assert sql.startswith(
+        'select count(*) as total from "t" where translate(upper("operador_atual"), '
+    )
+    assert sql.endswith(") = translate(upper(%s), %s, %s)")
+    origem, destino = c.params[:2]
+    assert c.params == [origem, destino, "PetroRecôncavo", origem, destino]
+    assert "Ô" in origem and len(origem) == len(destino)
+    assert "PetroRecôncavo".upper().translate(str.maketrans(origem, destino)) == "PETRORECONCAVO"
