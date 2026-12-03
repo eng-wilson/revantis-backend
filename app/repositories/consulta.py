@@ -75,10 +75,11 @@ class Consulta:
     async def listar(
         self, conn: AsyncConnection, ordem: list[tuple[str, str]], limit: int, offset: int
     ) -> tuple[int, list[dict[str, Any]]]:
-        cur = await conn.execute(self.sql_contagem(), self.params)
-        total = (await cur.fetchone())["total"]
-        cur = await conn.execute(self.sql_pagina(ordem), [*self.params, limit, offset])
-        return total, await cur.fetchall()
+        # Contagem e página numa só ida ao banco (pipeline).
+        async with conn.pipeline():
+            contagem = await conn.execute(self.sql_contagem(), self.params)
+            pagina = await conn.execute(self.sql_pagina(ordem), [*self.params, limit, offset])
+        return (await contagem.fetchone())["total"], await pagina.fetchall()
 
 
 async def obter_por_id(conn: AsyncConnection, tabela: str, id_: int) -> dict[str, Any] | None:

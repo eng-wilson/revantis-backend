@@ -118,3 +118,30 @@ def test_pocos_da_operadora_filtra_ambiente(api):
     pagina = api.get("/api/v1/operadoras/Petrobras/pocos", params=params).json()
     assert pagina["total"] > 0
     assert all(i["ambiente"] == "MAR" for i in pagina["items"])
+
+
+@integracao
+@pytest.mark.integracao
+def test_incluir_curva_traz_resumo_e_12_meses(api):
+    params = {"incluir": "curva", "produziu_desde": "2026-10-01", "limit": 30}
+    pagina = api.get("/api/v1/operadoras/Carmo/pocos", params=params).json()
+    assert len(pagina["items"]) == 30
+    for item in pagina["items"]:
+        curva, meses = item["curva"], item["ultimos_12_meses"]
+        assert curva["qualidade"] and curva["ultimo_mes"]
+        assert len(meses) == 12 and meses[-1]["mes"] == curva["ultimo_mes"]
+
+    # O desvio da lista é o mesmo da série do poço (Ranking e Ficha mostram o mesmo número).
+    for item in pagina["items"][:5]:
+        serie = api.get(f"/api/v1/pocos/{item['nome_poco_anp']}/serie").json()
+        assert item["curva"]["desvio_ultimo_mes_pct"] == serie["meses"][-1]["desvio_pct"]
+        assert {k: item["curva"][k] for k in serie["curva"]} == serie["curva"]
+
+
+@integracao
+@pytest.mark.integracao
+def test_sem_incluir_nao_traz_curva(api):
+    item = api.get("/api/v1/operadoras/Carmo/pocos", params={"limit": 1}).json()["items"][0]
+    assert item["curva"] is None and item["ultimos_12_meses"] is None
+    r = api.get("/api/v1/operadoras/Carmo/pocos", params={"incluir": "outra"})
+    assert r.status_code == 422

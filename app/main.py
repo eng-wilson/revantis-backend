@@ -15,6 +15,7 @@ tags_metadata = [
     {"name": "situacao-pocos", "description": "Situação cadastral dos poços (ANP)."},
     {"name": "sondas", "description": "Sondas em operação por período (ANP)."},
     {"name": "codigos-pocos", "description": "Códigos de cadastro dos poços (ANP)."},
+    {"name": "pocos", "description": "Série mensal do poço com a curva de declínio de Arps."},
     {"name": "items", "description": "CRUD de exemplo para itens."},
 ]
 

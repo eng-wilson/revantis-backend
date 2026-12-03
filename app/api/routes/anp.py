@@ -1,12 +1,14 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from psycopg import AsyncConnection
 
+from app.api.routes.pocos import com_curvas
 from app.core.db import get_conn
 from app.repositories.consulta import Consulta, obter_por_id
 from app.schemas.anp import CodigoPoco, Intervencao, Pagina, Producao, SituacaoPoco, Sonda
+from app.schemas.pocos import PocoComCurva
 
 router = APIRouter()
 
@@ -152,7 +154,7 @@ async def listar_situacao_pocos(
 
 @router.get(
     "/operadoras/{operadora}/pocos",
-    response_model=Pagina[SituacaoPoco],
+    response_model=Pagina[PocoComCurva],
     tags=["situacao-pocos"],
     summary="Lista os poços produtores de uma operadora, sem repetição",
 )
@@ -175,6 +177,13 @@ async def listar_pocos_da_operadora(
     ] = None,
     ambiente: Annotated[str | None, Query(description="TERRA ou MAR. Padrão: os dois.")] = None,
     campo: Campo = None,
+    incluir: Annotated[
+        Literal["curva"] | None,
+        Query(
+            description="`curva` acrescenta a cada poço o resumo da curva de Arps e os "
+            "últimos 12 meses (óleo real e esperado), os mesmos de /pocos/{nome}/serie"
+        ),
+    ] = None,
     limit: Limit = 50,
     offset: Offset = 0,
 ):
@@ -194,6 +203,8 @@ async def listar_pocos_da_operadora(
     )
     ordem = [("nome_poco_anp", "asc"), ("id", "asc")]
     total, items = await consulta.listar(conn, ordem, limit, offset)
+    if incluir == "curva":
+        items = await com_curvas(conn, items)
     return {"total": total, "limit": limit, "offset": offset, "items": items}
 
 
